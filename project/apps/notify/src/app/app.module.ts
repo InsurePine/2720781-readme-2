@@ -21,6 +21,7 @@ import { MailingService } from './mailing.service';
 import { MailingController } from './mailing.controller';
 import { NotificationMailer } from './notification.mailer';
 import { NotificationRepository } from './notification.repository';
+import { NotificationService } from './notification.service';
 import { validateEnvironment } from './notify.config';
 import { NotifyTriggerGuard } from './notify-trigger.guard';
 
@@ -52,6 +53,7 @@ import { NotifyTriggerGuard } from './notify-trigger.guard';
   controllers: [MailingController],
   providers: [
     NotificationRepository,
+    NotificationService,
     NotificationMailer,
     NotifyTriggerGuard,
     MailingRepository,

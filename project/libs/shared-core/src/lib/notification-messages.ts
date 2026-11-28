@@ -42,21 +42,22 @@ class SnapshotRequest extends RunMessage {
 
 export class UsersSnapshotRequest extends SnapshotRequest {
   @ValidateIf((_object, value) => value !== undefined)
-  @IsMongoId()
+  @Length(1, 200)
   after?: string;
 }
 
 export class PostsSnapshotRequest extends SnapshotRequest {
+  @ValidateIf((_object, value) => value !== undefined)
   @IsISO8601({ strict: true, strictSeparator: true })
   @Matches(/T.*(?:Z|[+-]\d{2}:\d{2})$/)
-  from!: string;
+  from?: string;
 
   @IsISO8601({ strict: true, strictSeparator: true })
   @Matches(/T.*(?:Z|[+-]\d{2}:\d{2})$/)
   to!: string;
 
   @ValidateIf((_object, value) => value !== undefined)
-  @IsUUID('4')
+  @Length(1, 200)
   after?: string;
 }
 
@@ -82,11 +83,11 @@ export class MailingPublication {
 
 export class UsersSnapshotPage extends RunMessage {
   @ValidateIf((_object, value) => value !== undefined)
-  @IsMongoId()
+  @Length(1, 200)
   after?: string;
 
   @ValidateIf((_object, value) => value !== undefined)
-  @IsMongoId()
+  @Length(1, 200)
   nextAfter?: string;
 
   @IsArray()
@@ -98,11 +99,11 @@ export class UsersSnapshotPage extends RunMessage {
 
 export class PostsSnapshotPage extends RunMessage {
   @ValidateIf((_object, value) => value !== undefined)
-  @IsUUID('4')
+  @Length(1, 200)
   after?: string;
 
   @ValidateIf((_object, value) => value !== undefined)
-  @IsUUID('4')
+  @Length(1, 200)
   nextAfter?: string;
 
   @IsArray()
@@ -128,22 +129,4 @@ export function parseBrokerMessage<T extends object>(
   )
     throw new InvalidBrokerMessageError('Некорректное сообщение');
   return value;
-}
-
-export function validateSnapshotPage(page: {
-  after?: string;
-  nextAfter?: string;
-  items: { id: string }[];
-}) {
-  let previous = page.after ?? '';
-  for (const item of page.items) {
-    if (item.id <= previous)
-      throw new InvalidBrokerMessageError('Нарушен порядок страницы');
-    previous = item.id;
-  }
-  if (
-    page.nextAfter !== undefined &&
-    (!page.items.length || page.nextAfter !== previous)
-  )
-    throw new InvalidBrokerMessageError('Некорректный курсор страницы');
 }

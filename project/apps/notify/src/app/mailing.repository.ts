@@ -18,18 +18,21 @@ import {
 @Injectable()
 export class MailingRepository {
   constructor(
-    @InjectModel(MailingRun.name) private readonly runs: Model<MailingRun>,
+    @InjectModel(MailingRun.name)
+    private readonly mailingRuns: Model<MailingRun>,
     @InjectModel(MailingState.name)
-    private readonly states: Model<MailingState>,
-    @InjectModel(MailingUser.name) private readonly users: Model<MailingUser>,
-    @InjectModel(MailingPost.name) private readonly posts: Model<MailingPost>,
+    private readonly mailingStates: Model<MailingState>,
+    @InjectModel(MailingUser.name)
+    private readonly mailingUsers: Model<MailingUser>,
+    @InjectModel(MailingPost.name)
+    private readonly mailingPosts: Model<MailingPost>,
     @InjectModel(AnnouncedPost.name)
-    private readonly announced: Model<AnnouncedPost>,
+    private readonly announcedPosts: Model<AnnouncedPost>,
   ) {}
 
-  async acquire(leaseMs: number) {
+  async acquireLock(leaseMs: number) {
     await this.ignoreDuplicate(() =>
-      this.states
+      this.mailingStates
         .updateOne(
           { _id: 'newsletter' },
           { $setOnInsert: { _id: 'newsletter' } },
@@ -39,7 +42,7 @@ export class MailingRepository {
     );
     const now = new Date();
     const leaseToken = randomUUID();
-    const state = await this.states
+    const state = await this.mailingStates
       .findOneAndUpdate(
         {
           _id: 'newsletter',
@@ -58,8 +61,8 @@ export class MailingRepository {
     return state ? leaseToken : null;
   }
 
-  async renew(token: string, leaseMs: number) {
-    const result = await this.states
+  async renewLock(token: string, leaseMs: number) {
+    const result = await this.mailingStates
       .updateOne(
         { _id: 'newsletter', leaseToken: token },
         { $set: { lockedUntil: new Date(Date.now() + leaseMs) } },
@@ -69,8 +72,8 @@ export class MailingRepository {
       throw new Error('Утрачена блокировка рассылки');
   }
 
-  async release(token: string) {
-    await this.states
+  async releaseLock(token: string) {
+    await this.mailingStates
       .updateOne(
         { _id: 'newsletter', leaseToken: token },
         { $unset: { leaseToken: 1, lockedUntil: 1 } },
@@ -78,24 +81,24 @@ export class MailingRepository {
       .exec();
   }
 
-  async active() {
-    const state = await this.states.findById('newsletter').lean().exec();
-    return state?.activeRunId ? this.get(state.activeRunId) : null;
+  async findCurrentRun() {
+    const state = await this.mailingStates.findById('newsletter').lean().exec();
+    return state?.activeRunId ? this.findRunById(state.activeRunId) : null;
   }
 
-  get(id: string) {
-    return this.runs.findById(id).lean().exec();
+  findRunById(id: string) {
+    return this.mailingRuns.findById(id).lean().exec();
   }
 
-  async start(token: string, pageSize: number) {
-    const state = await this.states.findById('newsletter').lean().exec();
-    const run = await this.runs.create({
+  async createRun(token: string, pageSize: number) {
+    const state = await this.mailingStates.findById('newsletter').lean().exec();
+    const run = await this.mailingRuns.create({
       _id: randomUUID(),
       periodStart: state?.processedUntil ?? new Date(0),
       cutoffAt: new Date(),
       pageSize,
     });
-    const result = await this.states
+    const result = await this.mailingStates
       .updateOne(
         { _id: 'newsletter', leaseToken: token },
         { $set: { activeRunId: run._id } },
@@ -106,9 +109,9 @@ export class MailingRepository {
     return run.toObject();
   }
 
-  acceptUsers(page: UsersSnapshotPage) {
-    return this.acceptPage(page, 'users', (user) =>
-      this.users
+  saveUsersPage(page: UsersSnapshotPage) {
+    return this.saveSnapshotPage(page, 'users', (user) =>
+      this.mailingUsers
         .updateOne(
           { _id: `${page.runId}:${user.id}` },
           {
@@ -124,9 +127,9 @@ export class MailingRepository {
     );
   }
 
-  acceptPosts(page: PostsSnapshotPage) {
-    return this.acceptPage(page, 'posts', (post) =>
-      this.posts
+  savePostsPage(page: PostsSnapshotPage) {
+    return this.saveSnapshotPage(page, 'posts', (post) =>
+      this.mailingPosts
         .updateOne(
           { _id: `${page.runId}:${post.id}` },
           {
@@ -143,19 +146,18 @@ export class MailingRepository {
     );
   }
 
-  async freshPosts(run: MailingRun) {
-    const posts = await this.posts
+  async findUnannouncedPosts(run: MailingRun) {
+    const posts = await this.mailingPosts
       .find({
         runId: run._id,
         publishedAt: {
-          $gte: run.periodStart ?? new Date(0),
           $lt: run.cutoffAt,
         },
       })
       .sort({ publishedAt: 1, postId: 1 })
       .lean()
       .exec();
-    const known = await this.announced
+    const known = await this.announcedPosts
       .find({ _id: { $in: posts.map((post) => post.postId) } })
       .select({ _id: 1 })
       .lean()
@@ -164,8 +166,8 @@ export class MailingRepository {
     return posts.filter((post) => !ids.has(post.postId));
   }
 
-  recipients(runId: string, limit: number, after?: string) {
-    return this.users
+  findRecipientsPage(runId: string, limit: number, after?: string) {
+    return this.mailingUsers
       .find({ runId, ...(after ? { userId: { $gt: after } } : {}) })
       .sort({ userId: 1 })
       .limit(limit)
@@ -173,25 +175,25 @@ export class MailingRepository {
       .exec();
   }
 
-  countUsers(runId: string) {
-    return this.users.countDocuments({ runId }).exec();
+  countRecipients(runId: string) {
+    return this.mailingUsers.countDocuments({ runId }).exec();
   }
 
-  countPosts(runId: string) {
-    return this.posts.countDocuments({ runId }).exec();
+  countPublications(runId: string) {
+    return this.mailingPosts.countDocuments({ runId }).exec();
   }
 
-  async update(runId: string, fields: Partial<MailingRun>) {
-    await this.runs.updateOne({ _id: runId }, { $set: fields }).exec();
+  async updateRun(runId: string, fields: Partial<MailingRun>) {
+    await this.mailingRuns.updateOne({ _id: runId }, { $set: fields }).exec();
   }
 
-  async complete(run: MailingRun, token: string, leaseMs: number) {
-    const hasRecipients = (await this.countUsers(run._id)) > 0;
+  async completeRun(run: MailingRun, token: string, leaseMs: number) {
+    const hasRecipients = (await this.countRecipients(run._id)) > 0;
     if (hasRecipients) {
       for (const [index, id] of run.postIds.entries()) {
-        if (index % 100 === 0) await this.renew(token, leaseMs);
+        if (index % 100 === 0) await this.renewLock(token, leaseMs);
         await this.ignoreDuplicate(() =>
-          this.announced
+          this.announcedPosts
             .updateOne(
               { _id: id },
               { $setOnInsert: { runId: run._id } },
@@ -201,9 +203,9 @@ export class MailingRepository {
         );
       }
     }
-    await this.renew(token, leaseMs);
+    await this.renewLock(token, leaseMs);
     if (hasRecipients) {
-      const { matchedCount } = await this.states
+      const { matchedCount } = await this.mailingStates
         .updateOne(
           { _id: 'newsletter', leaseToken: token },
           { $max: { processedUntil: run.cutoffAt } },
@@ -211,18 +213,18 @@ export class MailingRepository {
         .exec();
       if (matchedCount !== 1) throw new Error('Утрачена блокировка рассылки');
     }
-    await this.update(run._id, {
+    await this.updateRun(run._id, {
       status: 'completed',
       completedAt: new Date(),
     });
   }
 
-  private async acceptPage<T>(
+  private async saveSnapshotPage<T>(
     page: { runId: string; items: T[]; after?: string; nextAfter?: string },
     source: 'users' | 'posts',
     save: (item: T) => Promise<unknown>,
   ) {
-    const run = await this.get(page.runId);
+    const run = await this.findRunById(page.runId);
     const cursor = `${source}After` as const;
     const done = `${source}Done` as const;
     if (
@@ -238,7 +240,7 @@ export class MailingRepository {
     )
       throw new InvalidBrokerMessageError('Некорректный размер страницы');
     for (const item of page.items) await this.ignoreDuplicate(() => save(item));
-    await this.runs
+    await this.mailingRuns
       .updateOne(
         {
           _id: run._id,

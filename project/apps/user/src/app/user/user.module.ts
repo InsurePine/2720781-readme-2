@@ -6,6 +6,7 @@ import { UserController } from './user.controller';
 import { UserModel, UserSchema } from './user.model';
 import { UserRepository } from './user.repository';
 import { UserService } from './user.service';
+import { UserMailingService } from './user-mailing.service';
 
 @Module({
   imports: [
@@ -14,7 +15,7 @@ import { UserService } from './user.service';
     MongooseModule.forFeature([{ name: UserModel.name, schema: UserSchema }]),
   ],
   controllers: [UserController, MailingSourceController],
-  providers: [UserRepository, UserService],
+  providers: [UserRepository, UserService, UserMailingService],
   exports: [UserRepository],
 })
 export class UserModule {}

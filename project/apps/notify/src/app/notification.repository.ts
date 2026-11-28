@@ -11,7 +11,7 @@ import type { MailingRun, MailingUser } from './mailing.model';
 export class NotificationRepository {
   constructor(
     @InjectModel(NotificationModel.name)
-    private readonly notifications: Model<NotificationModel>,
+    private readonly notificationModel: Model<NotificationModel>,
   ) {}
 
   enqueue(task: EmailNotificationDto) {
@@ -22,25 +22,44 @@ export class NotificationRepository {
     });
   }
 
-  enqueueMailing(run: MailingRun, user: MailingUser) {
+  async enqueueMailingRecipients(run: MailingRun, recipients: MailingUser[]) {
     if (!run.subject || !run.text)
       throw new Error('Рассылка ещё не подготовлена');
-    const id = createHash('sha256')
-      .update(`${run._id}:${user.userId}`)
-      .digest('hex');
-    return this.insert(id, {
-      digestId: run._id,
-      recipientEmail: user.email,
-      subject: run.subject,
-      text: run.text,
-      html: run.html,
-      scheduledAt: run.cutoffAt,
-    });
+    try {
+      await this.notificationModel.bulkWrite(
+        recipients.map((user) => ({
+          updateOne: {
+            filter: {
+              _id: createHash('sha256')
+                .update(`${run._id}:${user.userId}`)
+                .digest('hex'),
+            },
+            update: {
+              $setOnInsert: {
+                digestId: run._id,
+                recipientEmail: user.email,
+                subject: run.subject,
+                text: run.text,
+                html: run.html,
+                scheduledAt: run.cutoffAt,
+                status: 'pending',
+                attempts: 0,
+              },
+            },
+            upsert: true,
+          },
+        })),
+        { ordered: false },
+      );
+    } catch (error) {
+      if (!(error instanceof mongo.MongoServerError && error.code === 11000))
+        throw error;
+    }
   }
 
   private async insert(id: string, content: Partial<NotificationModel>) {
     try {
-      await this.notifications
+      await this.notificationModel
         .updateOne(
           { _id: id },
           {
@@ -65,7 +84,7 @@ export class NotificationRepository {
     mailingId?: string,
     after?: string,
   ) {
-    const tasks = await this.notifications
+    const tasks = await this.notificationModel
       .find({
         ...this.dueFilter(now),
         digestId: mailingId ?? { $exists: false },
@@ -80,7 +99,7 @@ export class NotificationRepository {
   }
 
   countMailing(mailingId: string, sent: boolean) {
-    return this.notifications
+    return this.notificationModel
       .countDocuments({
         digestId: mailingId,
         status: sent ? 'sent' : { $ne: 'sent' },
@@ -89,7 +108,7 @@ export class NotificationRepository {
   }
 
   claim(id: string, now: Date, leaseMs: number, leaseToken: string) {
-    return this.notifications
+    return this.notificationModel
       .findOneAndUpdate(
         { _id: id, ...this.dueFilter(now) },
         {
@@ -125,7 +144,7 @@ export class NotificationRepository {
     leaseToken: string,
     update: UpdateQuery<NotificationModel>,
   ) {
-    const { matchedCount } = await this.notifications
+    const { matchedCount } = await this.notificationModel
       .updateOne({ _id: id, status: 'sending', leaseToken }, update)
       .exec();
     if (matchedCount !== 1) throw new Error('Утрачена блокировка задания');

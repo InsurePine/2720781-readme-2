@@ -5,10 +5,16 @@ import { ReactionsClient } from '../clients/reactions.client';
 import { PostRepository } from './post.repository';
 import { PostsController } from './posts.controller';
 import { PostsService } from './posts.service';
+import { BlogMailingService } from './blog-mailing.service';
 
 @Module({
   imports: [AuthModule, RabbitModule],
   controllers: [PostsController, MailingSourceController],
-  providers: [PostsService, PostRepository, ReactionsClient],
+  providers: [
+    PostsService,
+    PostRepository,
+    ReactionsClient,
+    BlogMailingService,
+  ],
 })
 export class PostsModule {}

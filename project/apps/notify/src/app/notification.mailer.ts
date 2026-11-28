@@ -12,6 +12,8 @@ export class NotificationMailer implements OnApplicationShutdown {
     const timeout = config.getOrThrow<number>('SMTP_TIMEOUT_MS');
     this.from = config.getOrThrow<string>('SMTP_FROM');
     this.transport = createTransport({
+      pool: true,
+      maxConnections: 1,
       host: config.getOrThrow<string>('SMTP_HOST'),
       port: config.getOrThrow<number>('SMTP_PORT'),
       secure: config.getOrThrow<boolean>('SMTP_SECURE'),

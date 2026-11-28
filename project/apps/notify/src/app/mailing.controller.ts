@@ -15,14 +15,13 @@ import {
   PostsSnapshotPage,
   RunMessage,
   UsersSnapshotPage,
-  validateSnapshotPage,
 } from '@project/shared-core';
 import {
   ENQUEUE_EMAIL,
   EmailNotificationDto,
   MailingResponseDto,
 } from './notification.dto';
-import { NotificationRepository } from './notification.repository';
+import { NotificationService } from './notification.service';
 import { MailingService } from './mailing.service';
 import { NotifyTriggerGuard } from './notify-trigger.guard';
 
@@ -30,14 +29,14 @@ import { NotifyTriggerGuard } from './notify-trigger.guard';
 @ApiTags('notifications')
 export class MailingController {
   constructor(
-    private readonly notifications: NotificationRepository,
-    private readonly mailings: MailingService,
+    private readonly notificationService: NotificationService,
+    private readonly mailingService: MailingService,
   ) {}
 
   @EventPattern(ENQUEUE_EMAIL)
   enqueue(@Payload() payload: unknown, @Ctx() context: RmqContext) {
     return handleRabbitEvent(context, () =>
-      this.notifications.enqueue(
+      this.notificationService.enqueueEmail(
         parseBrokerMessage(EmailNotificationDto, payload),
       ),
     );
@@ -45,32 +44,34 @@ export class MailingController {
 
   @EventPattern(NotificationEvent.SendQueued)
   sendQueued(@Ctx() context: RmqContext) {
-    return handleRabbitEvent(context, () => this.mailings.sendQueued());
+    return handleRabbitEvent(context, () =>
+      this.notificationService.sendDueEmails(),
+    );
   }
 
   @EventPattern(NotificationEvent.UsersPage)
   users(@Payload() payload: unknown, @Ctx() context: RmqContext) {
-    return handleRabbitEvent(context, async () => {
-      const page = parseBrokerMessage(UsersSnapshotPage, payload);
-      validateSnapshotPage(page);
-      await this.mailings.acceptUsers(page);
-    });
+    return handleRabbitEvent(context, () =>
+      this.mailingService.saveUsersSnapshot(
+        parseBrokerMessage(UsersSnapshotPage, payload),
+      ),
+    );
   }
 
   @EventPattern(NotificationEvent.PostsPage)
   posts(@Payload() payload: unknown, @Ctx() context: RmqContext) {
-    return handleRabbitEvent(context, async () => {
-      const page = parseBrokerMessage(PostsSnapshotPage, payload);
-      validateSnapshotPage(page);
-      await this.mailings.acceptPosts(page);
-    });
+    return handleRabbitEvent(context, () =>
+      this.mailingService.savePostsSnapshot(
+        parseBrokerMessage(PostsSnapshotPage, payload),
+      ),
+    );
   }
 
   @EventPattern(NotificationEvent.Continue)
   proceed(@Payload() payload: unknown, @Ctx() context: RmqContext) {
     return handleRabbitEvent(context, () => {
       const message = parseBrokerMessage(RunMessage, payload);
-      return this.mailings.proceed(message.runId);
+      return this.mailingService.continueMailing(message.runId);
     });
   }
 
@@ -92,6 +93,6 @@ export class MailingController {
       'Не удалось опубликовать запросы; повторный вызов продолжит запуск.',
   })
   sendScheduled() {
-    return this.mailings.trigger();
+    return this.mailingService.startOrResumeMailing();
   }
 }
