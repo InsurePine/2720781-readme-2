@@ -6,3 +6,18 @@ export { ServiceAuthGuard } from './lib/service-auth.guard';
 export { MongoIdValidationPipe } from './lib/mongo-id-validation.pipe';
 export { PageQueryDto } from './lib/page-query.dto';
 export { RelatedServiceUnavailableError } from './lib/related-service.error';
+export {
+  RabbitModule,
+  RabbitPublisher,
+  rabbitServerOptions,
+  rabbitQueueOptions,
+  handleRabbitEvent,
+} from './lib/rabbitmq';
+export {
+  NotificationEvent,
+  InvalidBrokerMessageError,
+  UserCreatedEvent,
+  PostPublishedEvent,
+  PostRemovedEvent,
+  parseBrokerMessage,
+} from './lib/notification-messages';

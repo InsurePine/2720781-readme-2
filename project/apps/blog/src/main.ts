@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app/app.module';
+import { RabbitPublisher } from '@project/shared-core';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -29,7 +30,9 @@ async function bootstrap() {
     SwaggerModule.createDocument(app, config),
   );
 
-  const port = Number(app.get(ConfigService).get('PORT') ?? 3001);
+  const settings = app.get(ConfigService);
+  await app.get(RabbitPublisher).ready();
+  const port = Number(settings.get('PORT') ?? 3001);
   await app.listen(port);
   Logger.log(`Readme Blog: http://localhost:${port}/api/docs`);
 }
