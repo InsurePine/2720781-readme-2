@@ -30,13 +30,10 @@ export class ServiceClient {
 
   constructor(configService: ConfigService) {
     this.addresses = {
-      [ServiceName.User]: configService.getOrThrow<string>('USER_SERVICE_URL'),
-      [ServiceName.Blog]: configService.getOrThrow<string>('BLOG_SERVICE_URL'),
-      [ServiceName.Comment]: configService.getOrThrow<string>(
-        'COMMENT_SERVICE_URL',
-      ),
-      [ServiceName.Notify]:
-        configService.getOrThrow<string>('NOTIFY_SERVICE_URL'),
+      User: configService.getOrThrow<string>('USER_SERVICE_URL'),
+      Blog: configService.getOrThrow<string>('BLOG_SERVICE_URL'),
+      Comment: configService.getOrThrow<string>('COMMENT_SERVICE_URL'),
+      Notify: configService.getOrThrow<string>('NOTIFY_SERVICE_URL'),
     };
     this.timeout = configService.getOrThrow<number>('HTTP_TIMEOUT_MS');
     this.notificationTimeout = configService.getOrThrow<number>(
