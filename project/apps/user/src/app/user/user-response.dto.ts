@@ -23,3 +23,12 @@ export class UserResponseDto implements User {
   @ApiProperty({ format: 'date-time' })
   registeredAt!: string;
 }
+
+export class UserProfileDto extends UserResponseDto {
+  @ApiProperty({
+    type: 'integer',
+    minimum: 0,
+    description: 'Количество подписчиков пользователя.',
+  })
+  followersCount!: number;
+}
