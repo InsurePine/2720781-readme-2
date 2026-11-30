@@ -6,11 +6,15 @@ import {
   PostNotFoundError,
 } from './post.errors';
 import { PostRepository } from './post.repository';
+import { PostEventsService } from './post-events.service';
 import type { CreatePost, PostFilters, UpdatePost } from './post.types';
 
 @Injectable()
 export class PostsService {
-  constructor(private readonly posts: PostRepository) {}
+  constructor(
+    private readonly posts: PostRepository,
+    private readonly postEventsService: PostEventsService,
+  ) {}
 
   list(filters: PostFilters) {
     return this.posts.find({ ...filters, status: 'published' });
@@ -34,6 +38,7 @@ export class PostsService {
   async create(input: CreatePost) {
     const post = await this.posts.create(PostEntity.prepare(input));
     if (!post) throw new PostAlreadyRepostedError();
+    await this.postEventsService.publishPostChanged(post);
     return post;
   }
 
@@ -42,12 +47,14 @@ export class PostsService {
     post.update(input);
     const updated = await this.posts.update(post);
     if (!updated) throw new PostNotFoundError();
+    await this.postEventsService.publishPostChanged(updated);
     return updated;
   }
 
   async delete(id: string, userId: string) {
     await this.getOwnedPost(id, userId);
     if (!(await this.posts.remove(id))) throw new PostNotFoundError();
+    await this.postEventsService.publishPostRemoved(id);
   }
 
   getDeletedPostIds(afterId?: string) {
@@ -62,6 +69,7 @@ export class PostsService {
       PostEntity.prepareRepost(post.data, userId),
     );
     if (!repost) throw new PostAlreadyRepostedError();
+    await this.postEventsService.publishPostChanged(repost);
     return repost;
   }
 

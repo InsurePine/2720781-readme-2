@@ -6,11 +6,7 @@ import type { RmqContext, RmqOptions } from '@nestjs/microservices';
 import { connect } from 'amqp-connection-manager';
 import type { Channel, ConsumeMessage } from 'amqplib';
 import { InvalidBrokerMessageError } from './notification-messages';
-
-export type NotificationQueueKey =
-  | 'RABBITMQ_QUEUE'
-  | 'RABBITMQ_USER_QUEUE'
-  | 'RABBITMQ_BLOG_QUEUE';
+import { setTimeout as delay } from 'node:timers/promises';
 
 export function rabbitQueueOptions(queue: string) {
   return {
@@ -20,18 +16,9 @@ export function rabbitQueueOptions(queue: string) {
   };
 }
 
-export function rabbitServerOptions(
-  config: ConfigService,
-  key: NotificationQueueKey,
-): RmqOptions {
-  const queue = config.getOrThrow<string>(key);
+export function rabbitServerOptions(config: ConfigService): RmqOptions {
+  const queue = config.getOrThrow<string>('RABBITMQ_QUEUE');
   const prefetchCount = Number(config.getOrThrow('RABBITMQ_PREFETCH'));
-  if (
-    !Number.isInteger(prefetchCount) ||
-    prefetchCount < 1 ||
-    prefetchCount > 100
-  )
-    throw new Error('RABBITMQ_PREFETCH должен быть целым числом от 1 до 100');
   return {
     transport: Transport.RMQ,
     options: {
@@ -49,20 +36,11 @@ export class RabbitPublisher implements OnApplicationShutdown {
   private readonly connection;
   private readonly channel;
   private readonly timeout: number;
+  private readonly queue: string;
 
   constructor(config: ConfigService) {
     this.timeout = Number(config.getOrThrow('RABBITMQ_TIMEOUT_MS'));
-    if (
-      !Number.isInteger(this.timeout) ||
-      this.timeout < 1000 ||
-      this.timeout > 60000
-    )
-      throw new Error('RABBITMQ_TIMEOUT_MS должен быть от 1000 до 60000');
-    const queues = (
-      ['RABBITMQ_QUEUE', 'RABBITMQ_USER_QUEUE', 'RABBITMQ_BLOG_QUEUE'] as const
-    ).map((key) => config.getOrThrow<string>(key));
-    if (new Set(queues).size !== queues.length)
-      throw new Error('Очереди Notify, User и Blog должны различаться');
+    this.queue = config.getOrThrow<string>('RABBITMQ_QUEUE');
     this.connection = connect([config.getOrThrow<string>('RABBITMQ_URL')]);
     this.connection.on('disconnect', () =>
       Logger.warn('RabbitMQ: соединение прервано'),
@@ -70,10 +48,8 @@ export class RabbitPublisher implements OnApplicationShutdown {
     this.channel = this.connection.createChannel({
       publishTimeout: this.timeout,
       setup: async (channel: Channel) => {
-        for (const queue of queues) {
-          await channel.assertQueue(`${queue}.dead`, { durable: true });
-          await channel.assertQueue(queue, rabbitQueueOptions(queue));
-        }
+        await channel.assertQueue(`${this.queue}.dead`, { durable: true });
+        await channel.assertQueue(this.queue, rabbitQueueOptions(this.queue));
       },
     });
     this.channel.on('error', () =>
@@ -100,9 +76,9 @@ export class RabbitPublisher implements OnApplicationShutdown {
     }
   }
 
-  async publish(queue: string, pattern: string, data: unknown) {
+  async publish(pattern: string, data: unknown) {
     await this.channel.sendToQueue(
-      queue,
+      this.queue,
       Buffer.from(JSON.stringify({ pattern, data })),
       {
         persistent: true,
@@ -137,6 +113,7 @@ export async function handleRabbitEvent(
         ? 'Сообщение направлено в dead-letter очередь'
         : 'Сообщение возвращено в RabbitMQ',
     );
+    if (!invalid) await delay(1000);
     channel.nack(message, false, !invalid);
   }
 }

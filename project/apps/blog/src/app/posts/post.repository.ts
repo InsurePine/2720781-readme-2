@@ -1,12 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { isUUID } from 'class-validator';
-import {
-  createCursor,
-  parseCursor,
-  InvalidBrokerMessageError,
-  PostsSnapshotRequest,
-} from '@project/shared-core';
 import type { Post } from '@project/shared-types' with { 'resolution-mode': 'import' };
 import { ReactionsClient } from '../clients/reactions.client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -32,40 +25,6 @@ export class PostRepository {
     private readonly prisma: PrismaService,
     private readonly reactions: ReactionsClient,
   ) {}
-
-  async findMailingPublicationsPage(request: PostsSnapshotRequest) {
-    let afterId = request.after;
-    if (afterId && !isUUID(afterId, '4')) afterId = parseCursor(afterId);
-    if (request.after && !isUUID(afterId ?? '', '4'))
-      throw new InvalidBrokerMessageError('Некорректный курсор публикаций');
-    const posts = await this.prisma.post.findMany({
-      where: {
-        status: 'published',
-        deletedAt: null,
-        publishedAt: { lt: new Date(request.to) },
-        ...(afterId ? { id: { gt: afterId } } : {}),
-      },
-      select: {
-        id: true,
-        title: true,
-        type: true,
-        quote: true,
-        quoteAuthor: true,
-        description: true,
-        url: true,
-        publishedAt: true,
-      },
-      orderBy: { id: 'asc' },
-      take: request.limit,
-    });
-    return {
-      items: posts,
-      nextAfter:
-        posts.length === request.limit
-          ? createCursor(posts[posts.length - 1]!.id)
-          : undefined,
-    };
-  }
 
   async find(filters: PostFilters) {
     let comparePosts: PostComparator | undefined;

@@ -1,5 +1,5 @@
 export function formatMailing(
-  posts: { postId: string; title: string; publishedAt: Date }[],
+  posts: { _id: string; title: string; publishedAt: Date }[],
   publicUrl: string,
 ) {
   const base = publicUrl.replace(/\/$/, '');
@@ -17,7 +17,7 @@ export function formatMailing(
     );
   const items = posts.map((post) => ({
     title: post.title,
-    url: `${base}/${encodeURIComponent(post.postId)}`,
+    url: `${base}/${encodeURIComponent(post._id)}`,
     date: post.publishedAt.toISOString().slice(0, 10),
   }));
   return {

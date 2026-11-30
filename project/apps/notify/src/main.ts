@@ -28,7 +28,7 @@ async function bootstrap() {
       SwaggerModule.createDocument(app, swaggerConfig),
     );
     await app.get(RabbitPublisher).ready();
-    app.connectMicroservice(rabbitServerOptions(config, 'RABBITMQ_QUEUE'));
+    app.connectMicroservice(rabbitServerOptions(config));
     await app.startAllMicroservices();
     await app.listen(config.getOrThrow<number>('PORT'));
     Logger.log('HTTP-триггер и RabbitMQ consumer запущены');

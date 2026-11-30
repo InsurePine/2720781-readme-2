@@ -1,16 +1,17 @@
 import { Injectable, OnApplicationShutdown } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createTransport } from 'nodemailer';
-import type { NotificationModel } from './mailing.model';
 
 @Injectable()
 export class NotificationMailer implements OnApplicationShutdown {
   private readonly transport;
   private readonly from: string;
+  private readonly subject: string;
 
   constructor(config: ConfigService) {
     const timeout = config.getOrThrow<number>('SMTP_TIMEOUT_MS');
     this.from = config.getOrThrow<string>('SMTP_FROM');
+    this.subject = config.getOrThrow<string>('MAILING_SUBJECT');
     this.transport = createTransport({
       pool: true,
       maxConnections: 1,
@@ -31,14 +32,12 @@ export class NotificationMailer implements OnApplicationShutdown {
     });
   }
 
-  async send(task: NotificationModel) {
+  async send(recipientEmail: string, content: { text: string; html: string }) {
     await this.transport.sendMail({
       from: this.from,
-      to: { address: task.recipientEmail, name: '' },
-      subject: task.subject,
-      text: task.text,
-      html: task.html,
-      messageId: `<${task._id}@${this.from.split('@')[1]}>`,
+      to: recipientEmail,
+      subject: this.subject,
+      ...content,
     });
   }
 

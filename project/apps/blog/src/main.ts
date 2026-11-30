@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app/app.module';
-import { RabbitPublisher, rabbitServerOptions } from '@project/shared-core';
+import { RabbitPublisher } from '@project/shared-core';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -32,8 +32,6 @@ async function bootstrap() {
 
   const settings = app.get(ConfigService);
   await app.get(RabbitPublisher).ready();
-  app.connectMicroservice(rabbitServerOptions(settings, 'RABBITMQ_BLOG_QUEUE'));
-  await app.startAllMicroservices();
   const port = Number(settings.get('PORT') ?? 3001);
   await app.listen(port);
   Logger.log(`Readme Blog: http://localhost:${port}/api/docs`);

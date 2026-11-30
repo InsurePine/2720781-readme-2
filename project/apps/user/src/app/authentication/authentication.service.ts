@@ -17,6 +17,7 @@ import {
 } from '../user/user.errors';
 import { UserEntity } from '../user/user.entity';
 import { UserRepository } from '../user/user.repository';
+import { UserEventsService } from '../user/user-events.service';
 import type { LoginUser, RegisterUser } from '../user/user.types';
 
 @Injectable()
@@ -26,6 +27,7 @@ export class AuthenticationService {
   constructor(
     private readonly users: UserRepository,
     private readonly jwt: JwtService,
+    private readonly userEventsService: UserEventsService,
     config: ConfigService,
   ) {
     this.refreshSecret = config.getOrThrow<string>('JWT_REFRESH_SECRET');
@@ -40,6 +42,7 @@ export class AuthenticationService {
       passwordHash: await hash(password, 12),
     });
     if (!user) throw new EmailAlreadyExistsError();
+    await this.userEventsService.publishUserCreated(user);
     return user;
   }
 

@@ -1,12 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, mongo } from 'mongoose';
-import { isMongoId } from 'class-validator';
-import {
-  createCursor,
-  parseCursor,
-  InvalidBrokerMessageError,
-} from '@project/shared-core';
 import { UserEntity } from './user.entity';
 import { UserModel } from './user.model';
 import type { UserDocument } from './user.model';
@@ -26,32 +20,6 @@ export class UserRepository {
   async findByEmail(email: string) {
     const user = await this.users.findOne({ email }).exec();
     return user ? this.toEntity(user) : null;
-  }
-
-  async findMailingRecipientsPage(request: { after?: string; limit: number }) {
-    let afterId = request.after;
-    if (afterId && !isMongoId(afterId)) afterId = parseCursor(afterId);
-    if (request.after && !isMongoId(afterId ?? ''))
-      throw new InvalidBrokerMessageError('Некорректный курсор пользователей');
-    const users = await this.users
-      .find({
-        ...(afterId ? { _id: { $gt: afterId } } : {}),
-      })
-      .select({ _id: 1, email: 1 })
-      .sort({ _id: 1 })
-      .limit(request.limit)
-      .lean()
-      .exec();
-    return {
-      items: users.map((user) => ({
-        id: user._id.toString(),
-        email: user.email,
-      })),
-      nextAfter:
-        users.length === request.limit
-          ? createCursor(users[users.length - 1]!._id.toString())
-          : undefined,
-    };
   }
 
   async create(input: NewUser) {

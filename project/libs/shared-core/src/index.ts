@@ -6,7 +6,6 @@ export { ServiceAuthGuard } from './lib/service-auth.guard';
 export { MongoIdValidationPipe } from './lib/mongo-id-validation.pipe';
 export { PageQueryDto } from './lib/page-query.dto';
 export { RelatedServiceUnavailableError } from './lib/related-service.error';
-export { createCursor, parseCursor } from './lib/pagination';
 export {
   RabbitModule,
   RabbitPublisher,
@@ -14,16 +13,11 @@ export {
   rabbitQueueOptions,
   handleRabbitEvent,
 } from './lib/rabbitmq';
-export type { NotificationQueueKey } from './lib/rabbitmq';
 export {
   NotificationEvent,
   InvalidBrokerMessageError,
-  RunMessage,
-  UsersSnapshotRequest,
-  PostsSnapshotRequest,
-  UsersSnapshotPage,
-  PostsSnapshotPage,
-  MailingRecipient,
-  MailingPublication,
+  UserCreatedEvent,
+  PostPublishedEvent,
+  PostRemovedEvent,
   parseBrokerMessage,
 } from './lib/notification-messages';

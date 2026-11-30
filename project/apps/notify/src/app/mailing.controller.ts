@@ -1,10 +1,10 @@
 import { Controller, HttpCode, Post, UseGuards } from '@nestjs/common';
 import { Ctx, EventPattern, Payload, RmqContext } from '@nestjs/microservices';
 import {
-  ApiAcceptedResponse,
   ApiBearerAuth,
+  ApiConflictResponse,
+  ApiOkResponse,
   ApiOperation,
-  ApiServiceUnavailableResponse,
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
@@ -12,87 +12,61 @@ import {
   handleRabbitEvent,
   NotificationEvent,
   parseBrokerMessage,
-  PostsSnapshotPage,
-  RunMessage,
-  UsersSnapshotPage,
+  PostPublishedEvent,
+  PostRemovedEvent,
+  UserCreatedEvent,
 } from '@project/shared-core';
-import {
-  ENQUEUE_EMAIL,
-  EmailNotificationDto,
-  MailingResponseDto,
-} from './notification.dto';
-import { NotificationService } from './notification.service';
+import { MailingResponseDto } from './notification.dto';
 import { MailingService } from './mailing.service';
 import { NotifyTriggerGuard } from './notify-trigger.guard';
 
 @Controller('notifications')
 @ApiTags('notifications')
 export class MailingController {
-  constructor(
-    private readonly notificationService: NotificationService,
-    private readonly mailingService: MailingService,
-  ) {}
+  constructor(private readonly mailingService: MailingService) {}
 
-  @EventPattern(ENQUEUE_EMAIL)
-  enqueue(@Payload() payload: unknown, @Ctx() context: RmqContext) {
+  @EventPattern(NotificationEvent.UserCreated)
+  userCreated(@Payload() payload: unknown, @Ctx() context: RmqContext) {
     return handleRabbitEvent(context, () =>
-      this.notificationService.enqueueEmail(
-        parseBrokerMessage(EmailNotificationDto, payload),
+      this.mailingService.saveSubscriber(
+        parseBrokerMessage(UserCreatedEvent, payload),
       ),
     );
   }
 
-  @EventPattern(NotificationEvent.SendQueued)
-  sendQueued(@Ctx() context: RmqContext) {
+  @EventPattern(NotificationEvent.PostPublished)
+  postPublished(@Payload() payload: unknown, @Ctx() context: RmqContext) {
     return handleRabbitEvent(context, () =>
-      this.notificationService.sendDueEmails(),
-    );
-  }
-
-  @EventPattern(NotificationEvent.UsersPage)
-  users(@Payload() payload: unknown, @Ctx() context: RmqContext) {
-    return handleRabbitEvent(context, () =>
-      this.mailingService.saveUsersSnapshot(
-        parseBrokerMessage(UsersSnapshotPage, payload),
+      this.mailingService.savePublication(
+        parseBrokerMessage(PostPublishedEvent, payload),
       ),
     );
   }
 
-  @EventPattern(NotificationEvent.PostsPage)
-  posts(@Payload() payload: unknown, @Ctx() context: RmqContext) {
+  @EventPattern(NotificationEvent.PostRemoved)
+  postRemoved(@Payload() payload: unknown, @Ctx() context: RmqContext) {
     return handleRabbitEvent(context, () =>
-      this.mailingService.savePostsSnapshot(
-        parseBrokerMessage(PostsSnapshotPage, payload),
+      this.mailingService.removePublication(
+        parseBrokerMessage(PostRemovedEvent, payload).id,
       ),
     );
-  }
-
-  @EventPattern(NotificationEvent.Continue)
-  proceed(@Payload() payload: unknown, @Ctx() context: RmqContext) {
-    return handleRabbitEvent(context, () => {
-      const message = parseBrokerMessage(RunMessage, payload);
-      return this.mailingService.continueMailing(message.runId);
-    });
   }
 
   @Post('send')
-  @HttpCode(202)
+  @HttpCode(200)
   @UseGuards(NotifyTriggerGuard)
   @ApiBearerAuth('notify-trigger')
   @ApiOperation({
-    summary: 'Запустить отправку писем и рассылку новых публикаций',
+    summary: 'Отправить письма о новых публикациях',
     description:
-      'Готовые отдельные письма отправляются асинхронно независимо от ответов User и Blog. Снимки для общей рассылки запрашиваются через RabbitMQ. Незавершённый запуск продолжается с сохранённого состояния.',
+      'Используются данные, заранее полученные через RabbitMQ и сохранённые в Notify.',
   })
-  @ApiAcceptedResponse({ type: MailingResponseDto })
+  @ApiOkResponse({ type: MailingResponseDto })
   @ApiUnauthorizedResponse({
-    description: 'Отсутствует или неверен access JWT либо служебный токен.',
+    description: 'Передайте access JWT или служебный токен.',
   })
-  @ApiServiceUnavailableResponse({
-    description:
-      'Не удалось опубликовать запросы; повторный вызов продолжит запуск.',
-  })
+  @ApiConflictResponse({ description: 'Рассылка уже выполняется.' })
   sendScheduled() {
-    return this.mailingService.startOrResumeMailing();
+    return this.mailingService.sendMailing();
   }
 }
