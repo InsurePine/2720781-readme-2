@@ -21,6 +21,9 @@ export class UserModel {
   @Prop()
   refreshTokenHash?: string;
 
+  @Prop({ type: [String], default: [], index: true })
+  subscriptions!: string[];
+
   @Prop({ required: true, default: Date.now })
   registeredAt!: Date;
 }

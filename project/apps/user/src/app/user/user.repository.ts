@@ -27,8 +27,9 @@ export class UserRepository {
     try {
       return this.toEntity(await this.users.create(input));
     } catch (error) {
-      if (error instanceof mongo.MongoServerError && error.code === 11000)
+      if (error instanceof mongo.MongoServerError && error.code === 11000) {
         return null;
+      }
       throw error;
     }
   }
@@ -61,6 +62,25 @@ export class UserRepository {
         { $set: { passwordHash }, $unset: { refreshTokenHash: 1 } },
       )
       .exec();
+  }
+
+  addSubscription(subscriberId: string, authorId: string) {
+    return this.users
+      .updateOne(
+        { _id: subscriberId },
+        { $addToSet: { subscriptions: authorId } },
+      )
+      .exec();
+  }
+
+  removeSubscription(subscriberId: string, authorId: string) {
+    return this.users
+      .updateOne({ _id: subscriberId }, { $pull: { subscriptions: authorId } })
+      .exec();
+  }
+
+  countFollowers(authorId: string) {
+    return this.users.countDocuments({ subscriptions: authorId }).exec();
   }
 
   private toEntity(user: UserDocument) {
