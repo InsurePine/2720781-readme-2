@@ -22,8 +22,12 @@ export class NotifyTriggerGuard implements CanActivate {
       this.config.getOrThrow<string>('NOTIFY_HTTP_TOKEN'),
     );
     const actual = Buffer.from(token ?? '');
-    if (actual.length === expected.length && timingSafeEqual(actual, expected))
+    if (
+      actual.length === expected.length &&
+      timingSafeEqual(actual, expected)
+    ) {
       return true;
+    }
     return this.users.canActivate(context);
   }
 }

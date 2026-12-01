@@ -1,3 +1,4 @@
+import { RabbitPublisher, rabbitServerOptions } from '@project/shared-core';
 import { Logger, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
@@ -26,9 +27,19 @@ async function bootstrap() {
     SwaggerModule.createDocument(app, config),
   );
 
-  const port = Number(app.get(ConfigService).get('PORT') ?? 3002);
+  const settings = app.get(ConfigService);
+  app.enableShutdownHooks();
+  await app.get(RabbitPublisher).waitUntilReady();
+  app.connectMicroservice(rabbitServerOptions(settings));
+  await app.startAllMicroservices();
+  const port = Number(settings.get('PORT') ?? 3002);
   await app.listen(port);
   Logger.log(`Readme Comment: http://localhost:${port}/api/docs`);
 }
 
-void bootstrap();
+bootstrap().catch((error: unknown) => {
+  Logger.error(
+    error instanceof Error ? error.message : 'Не удалось запустить сервис',
+  );
+  process.exit(1);
+});

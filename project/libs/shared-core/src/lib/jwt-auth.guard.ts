@@ -17,8 +17,10 @@ export class JwtAuthGuard implements CanActivate {
     const token = /^Bearer\s+(\S+)$/i.exec(
       request.headers.authorization ?? '',
     )?.[1];
-    
-    if (!token) throw new UnauthorizedException('Передайте access token');
+
+    if (!token) {
+      throw new UnauthorizedException('Передайте access token');
+    }
     try {
       const payload = await this.jwt.verifyAsync<{
         sub: string;

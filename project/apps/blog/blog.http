@@ -1,5 +1,6 @@
 @host = http://localhost:3001/api
 @userHost = http://localhost:3000/api
+@password = {{$dotenv SEED_PASSWORD}}
 
 ### Подготовить автора
 # @name registerAuthor
@@ -8,7 +9,7 @@ Content-Type: application/json
 
 {
   "email": "blog-author-{{$timestamp}}@example.com",
-  "password": "qwery1234",
+  "password": "{{password}}",
   "firstName": "Анна",
   "lastName": "Соколова"
 }
@@ -20,7 +21,7 @@ Content-Type: application/json
 
 {
   "email": "{{registerAuthor.response.body.$.email}}",
-  "password": "demo1234"
+  "password": "{{password}}"
 }
 
 ### Создать текстовую публикацию
@@ -33,7 +34,7 @@ Content-Type: application/json
   "type": "text",
   "title": "Публикация для проверки изменений",
   "announcement": "Проверка валидации, постраничное получение публикаций.",
-  "text": "Тестовый текст",
+  "text": "Этот текст используется для последовательной проверки создания публикации, редактирования её полей, добавления тегов, получения списка и выполнения репоста другим пользователем приложения.",
   "tags": ["NestJS", "nestjs", "prisma"]
 }
 
@@ -95,7 +96,7 @@ Content-Type: application/json
 
 {
   "email": "blog-reader-{{$timestamp}}@example.com",
-  "password": "qwerty1234",
+  "password": "{{password}}",
   "firstName": "Иван",
   "lastName": "Петров"
 }
@@ -107,7 +108,7 @@ Content-Type: application/json
 
 {
   "email": "{{registerReader.response.body.$.email}}",
-  "password": "test1234"
+  "password": "{{password}}"
 }
 
 ### Репостнуть чужую публикацию

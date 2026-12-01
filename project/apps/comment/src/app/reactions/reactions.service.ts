@@ -1,6 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { BlogClient } from '../clients/blog.client';
-import { CommentForbiddenError, CommentNotFoundError } from './comment.errors';
+import {
+  CommentNotFoundError,
+  CommentPostNotFoundError,
+  CommentForbiddenError,
+} from './comment.errors';
 import { ReactionsRepository } from './reactions.repository';
 
 @Injectable()
@@ -17,20 +21,29 @@ export class ReactionsService {
 
   async createComment(postId: string, authorId: string, text: string) {
     await this.blog.requirePublished(postId);
-    return this.reactions.add(postId, authorId, text);
+    const comment = await this.reactions.add(postId, authorId, text);
+    await this.ensurePostWasNotDeleted(postId);
+    return comment;
   }
 
   async deleteComment(postId: string, commentId: string, userId: string) {
     const comment = await this.reactions.findById(postId, commentId);
-    if (!comment) throw new CommentNotFoundError();
-    if (comment.data.authorId !== userId) throw new CommentForbiddenError();
-    if (!(await this.reactions.remove(postId, commentId)))
+    if (!comment) {
       throw new CommentNotFoundError();
+    }
+    if (comment.data.authorId !== userId) {
+      throw new CommentForbiddenError();
+    }
+    if (!(await this.reactions.remove(postId, commentId))) {
+      throw new CommentNotFoundError();
+    }
   }
 
   async like(postId: string, userId: string) {
     await this.blog.requirePublished(postId);
-    return this.reactions.like({ postId, userId });
+    const count = await this.reactions.like({ postId, userId });
+    await this.ensurePostWasNotDeleted(postId);
+    return count;
   }
 
   async unlike(postId: string, userId: string) {
@@ -38,8 +51,19 @@ export class ReactionsService {
     return this.reactions.unlike({ postId, userId });
   }
 
-  statistics(postIds: string[]) {
+  getStatistics(postIds: string[]) {
     return this.reactions.getStatistics(postIds);
+  }
+
+  removeForPost(postId: string) {
+    return this.reactions.removeForPosts([postId]);
+  }
+
+  private async ensurePostWasNotDeleted(postId: string) {
+    if (await this.reactions.isPostDeleted(postId)) {
+      await this.removeForPost(postId);
+      throw new CommentPostNotFoundError();
+    }
   }
 
   async removeDeletedPostReactions() {

@@ -9,7 +9,9 @@ export class AnonymousOnlyGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext) {
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
-    if (!request.headers.authorization) return true;
+    if (!request.headers.authorization) {
+      return true;
+    }
     await this.authentication.canActivate(context);
     throw new ForbiddenException('Регистрация доступна анонимным клиентам');
   }

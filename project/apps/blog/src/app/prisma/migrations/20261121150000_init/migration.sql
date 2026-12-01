@@ -11,6 +11,7 @@ CREATE TABLE "posts" (
     "status" "PostStatus" NOT NULL DEFAULT 'published',
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "published_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "deleted_at" TIMESTAMP(3),
     "is_repost" BOOLEAN NOT NULL DEFAULT false,
     "original_post_id" TEXT,
     "original_author_id" TEXT,
@@ -42,6 +43,8 @@ CREATE TABLE "_PostToTag" (
 );
 
 CREATE UNIQUE INDEX "tags_name_key" ON "tags"("name");
+
+CREATE UNIQUE INDEX "posts_author_id_original_post_id_key" ON "posts"("author_id", "original_post_id");
 
 CREATE INDEX "_PostToTag_B_index" ON "_PostToTag"("B");
 

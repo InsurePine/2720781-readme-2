@@ -9,8 +9,9 @@ import {
   Post,
   Put,
   Query,
-  UseFilters,
   UseGuards,
+  HttpStatus,
+  UseFilters,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
@@ -30,13 +31,13 @@ import {
   JwtAuthGuard,
   MongoIdValidationPipe,
 } from '@project/shared-core';
+import { CommentExceptionFilter } from './comment-exception.filter';
 import {
   CommentPageDto,
   CommentResponseDto,
   CreateCommentDto,
   LikeCountDto,
 } from './reactions.dto';
-import { CommentExceptionFilter } from './comment-exception.filter';
 import { CommentQueryDto } from './comment-query.dto';
 import { ReactionsService } from './reactions.service';
 
@@ -94,7 +95,7 @@ export class ReactionsController {
   }
 
   @Delete('comments/:id')
-  @HttpCode(204)
+  @HttpCode(HttpStatus.NO_CONTENT)
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Удалить собственный комментарий' })

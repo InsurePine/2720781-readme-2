@@ -1,4 +1,10 @@
-import { Controller, HttpCode, Post, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  HttpCode,
+  Post,
+  UseGuards,
+  HttpStatus,
+} from '@nestjs/common';
 import { Ctx, EventPattern, Payload, RmqContext } from '@nestjs/microservices';
 import {
   ApiBearerAuth,
@@ -52,8 +58,17 @@ export class MailingController {
     );
   }
 
+  @EventPattern(NotificationEvent.PostDeleted)
+  postDeleted(@Payload() payload: unknown, @Ctx() context: RmqContext) {
+    return handleRabbitEvent(context, () =>
+      this.mailingService.removePublication(
+        parseBrokerMessage(PostRemovedEvent, payload).id,
+      ),
+    );
+  }
+
   @Post('send')
-  @HttpCode(200)
+  @HttpCode(HttpStatus.OK)
   @UseGuards(NotifyTriggerGuard)
   @ApiBearerAuth('notify-trigger')
   @ApiOperation({
