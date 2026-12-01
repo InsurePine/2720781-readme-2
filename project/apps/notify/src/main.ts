@@ -27,7 +27,7 @@ async function bootstrap() {
     SwaggerModule.setup('api/docs', app, () =>
       SwaggerModule.createDocument(app, swaggerConfig),
     );
-    await app.get(RabbitPublisher).ready();
+    await app.get(RabbitPublisher).waitUntilReady();
     app.connectMicroservice(rabbitServerOptions(config));
     await app.startAllMicroservices();
     await app.listen(config.getOrThrow<number>('PORT'));

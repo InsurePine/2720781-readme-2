@@ -17,7 +17,9 @@ export class ServiceAuthGuard implements CanActivate {
     const token = /^Bearer\s+(\S+)$/i.exec(
       request.headers.authorization ?? '',
     )?.[1];
-    if (!token) throw new UnauthorizedException('Передайте служебный токен');
+    if (!token) {
+      throw new UnauthorizedException('Передайте служебный токен');
+    }
 
     let payload: { service?: boolean };
     try {
@@ -29,8 +31,9 @@ export class ServiceAuthGuard implements CanActivate {
         'Служебный токен недействителен или истёк',
       );
     }
-    if (payload.service !== true)
+    if (payload.service !== true) {
       throw new ForbiddenException('Маршрут доступен только другим сервисам');
+    }
     return true;
   }
 }

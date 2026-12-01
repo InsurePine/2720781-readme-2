@@ -3,8 +3,9 @@ import {
   Controller,
   HttpCode,
   Post,
-  UseFilters,
   UseGuards,
+  HttpStatus,
+  UseFilters,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
@@ -59,7 +60,7 @@ export class AuthenticationController {
   }
 
   @Post('login')
-  @HttpCode(200)
+  @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Войти и получить access/refresh токены' })
   @ApiOkResponse({ type: TokenPairDto })
   @ApiUnauthorizedResponse({ description: 'Неверный email или пароль.' })
@@ -68,7 +69,7 @@ export class AuthenticationController {
   }
 
   @Post('refresh')
-  @HttpCode(200)
+  @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary:
       'Обновить пару токенов; прежний refresh token становится недействительным',
@@ -82,7 +83,7 @@ export class AuthenticationController {
   }
 
   @Post('logout')
-  @HttpCode(204)
+  @HttpCode(HttpStatus.NO_CONTENT)
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Отозвать refresh token пользователя' })
@@ -93,7 +94,7 @@ export class AuthenticationController {
   }
 
   @Post('change-password')
-  @HttpCode(204)
+  @HttpCode(HttpStatus.NO_CONTENT)
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Изменить пароль и отозвать refresh token' })

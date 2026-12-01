@@ -1,33 +1,27 @@
-import { Catch } from '@nestjs/common';
-import type { ArgumentsHost, ExceptionFilter } from '@nestjs/common';
-import { RelatedServiceUnavailableError } from '@project/shared-core';
+import { Catch, HttpStatus } from '@nestjs/common';
+import {
+  DomainExceptionFilter,
+  RelatedServiceUnavailableError,
+} from '@project/shared-core';
 import {
   CommentForbiddenError,
   CommentNotFoundError,
   CommentPostNotFoundError,
 } from './comment.errors';
 
-@Catch(
-  CommentNotFoundError,
-  CommentPostNotFoundError,
-  CommentForbiddenError,
-  RelatedServiceUnavailableError,
-)
-export class CommentExceptionFilter implements ExceptionFilter {
-  catch(error: Error, host: ArgumentsHost) {
-    let statusCode = 404;
-    let description = 'Not Found';
-    if (error instanceof CommentForbiddenError) {
-      statusCode = 403;
-      description = 'Forbidden';
-    } else if (error instanceof RelatedServiceUnavailableError) {
-      statusCode = 503;
-      description = 'Service Unavailable';
-    }
-    host
-      .switchToHttp()
-      .getResponse()
-      .status(statusCode)
-      .json({ statusCode, message: error.message, error: description });
+const COMMENT_EXCEPTION_RULES = [
+  { error: CommentNotFoundError, status: HttpStatus.NOT_FOUND },
+  { error: CommentPostNotFoundError, status: HttpStatus.NOT_FOUND },
+  { error: CommentForbiddenError, status: HttpStatus.FORBIDDEN },
+  {
+    error: RelatedServiceUnavailableError,
+    status: HttpStatus.SERVICE_UNAVAILABLE,
+  },
+];
+
+@Catch(...COMMENT_EXCEPTION_RULES.map((rule) => rule.error))
+export class CommentExceptionFilter extends DomainExceptionFilter {
+  constructor() {
+    super(COMMENT_EXCEPTION_RULES);
   }
 }

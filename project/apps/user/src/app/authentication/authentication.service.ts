@@ -11,14 +11,18 @@ import type {
 import {
   EmailAlreadyExistsError,
   InvalidCredentialsError,
-  InvalidPasswordError,
   InvalidRefreshTokenError,
+  InvalidPasswordError,
   UserNotFoundError,
 } from '../user/user.errors';
 import { UserEntity } from '../user/user.entity';
 import { UserRepository } from '../user/user.repository';
 import { UserEventsService } from '../user/user-events.service';
+import { ImageStorageService } from '@project/shared-core';
 import type { LoginUser, RegisterUser } from '../user/user.types';
+
+const PASSWORD_HASH_ROUNDS = 12;
+const REFRESH_TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60;
 
 @Injectable()
 export class AuthenticationService {
@@ -28,6 +32,7 @@ export class AuthenticationService {
     private readonly users: UserRepository,
     private readonly jwt: JwtService,
     private readonly userEventsService: UserEventsService,
+    private readonly imageStorageService: ImageStorageService,
     config: ConfigService,
   ) {
     this.refreshSecret = config.getOrThrow<string>('JWT_REFRESH_SECRET');
@@ -37,19 +42,25 @@ export class AuthenticationService {
   }
 
   async register({ password, ...input }: RegisterUser) {
+    if (input.avatarUrl) {
+      await this.imageStorageService.ensureStoredImage(input.avatarUrl);
+    }
     const user = await this.users.create({
       ...input,
-      passwordHash: await hash(password, 12),
+      passwordHash: await hash(password, PASSWORD_HASH_ROUNDS),
     });
-    if (!user) throw new EmailAlreadyExistsError();
+    if (!user) {
+      throw new EmailAlreadyExistsError();
+    }
     await this.userEventsService.publishUserCreated(user);
     return user;
   }
 
   async login({ email, password }: LoginUser) {
     const user = await this.users.findByEmail(email);
-    if (!user || !(await compare(password, user.passwordHash)))
+    if (!user || !(await compare(password, user.passwordHash))) {
       throw new InvalidCredentialsError();
+    }
     return this.createTokens(user);
   }
 
@@ -70,7 +81,9 @@ export class AuthenticationService {
       payload.sub,
       this.hashToken(refreshToken),
     );
-    if (!user) throw new InvalidRefreshTokenError();
+    if (!user) {
+      throw new InvalidRefreshTokenError();
+    }
     return this.createTokens(user);
   }
 
@@ -84,10 +97,14 @@ export class AuthenticationService {
     newPassword: string,
   ) {
     const user = await this.users.findById(userId);
-    if (!user) throw new UserNotFoundError();
+    if (!user) {
+      throw new UserNotFoundError();
+    }
     const passwordMatches = await compare(currentPassword, user.passwordHash);
-    if (!passwordMatches) throw new InvalidPasswordError();
-    const passwordHash = await hash(newPassword, 12);
+    if (!passwordMatches) {
+      throw new InvalidPasswordError();
+    }
+    const passwordHash = await hash(newPassword, PASSWORD_HASH_ROUNDS);
     await this.users.updatePassword(userId, passwordHash);
   }
 
@@ -98,7 +115,7 @@ export class AuthenticationService {
     });
     const refreshToken = await this.jwt.signAsync(
       { sub: user.id, jti: randomUUID() },
-      { secret: this.refreshSecret, expiresIn: 604800 },
+      { secret: this.refreshSecret, expiresIn: REFRESH_TOKEN_TTL_SECONDS },
     );
     await this.users.saveRefreshToken(user.id, this.hashToken(refreshToken));
     return { accessToken, refreshToken };

@@ -19,8 +19,9 @@ import type { TokenPair } from '@project/shared-types' with { 'resolution-mode':
 class FullNameLength implements ValidatorConstraintInterface {
   validate(_value: unknown, arguments_: ValidationArguments) {
     const { firstName, lastName } = arguments_.object as RegisterDto;
-    if (typeof firstName !== 'string' || typeof lastName !== 'string')
+    if (typeof firstName !== 'string' || typeof lastName !== 'string') {
       return false;
+    }
     const length = Array.from(`${firstName} ${lastName}`).length;
     return length >= 3 && length <= 50;
   }

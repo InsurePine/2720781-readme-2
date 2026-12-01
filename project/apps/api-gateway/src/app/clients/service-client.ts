@@ -19,6 +19,7 @@ interface ServiceRequest {
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   params?: object;
   data?: unknown;
+  responseType?: 'arraybuffer';
   authorization?: string;
 }
 
@@ -53,6 +54,7 @@ export class ServiceClient {
         method: options.method,
         params: options.params,
         data: options.data,
+        responseType: options.responseType,
         headers: options.authorization
           ? { Authorization: options.authorization }
           : undefined,
@@ -71,7 +73,10 @@ export class ServiceClient {
           response.status >= HttpStatus.BAD_REQUEST &&
           response.status < HttpStatus.INTERNAL_SERVER_ERROR
         ) {
-          throw new HttpException(response.data, response.status);
+          throw new HttpException(
+            this.readErrorResponse(response.data),
+            response.status,
+          );
         }
         if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') {
           throw new GatewayTimeoutException(
@@ -80,6 +85,18 @@ export class ServiceClient {
         }
       }
       throw new ServiceUnavailableException(`Сервис ${service} недоступен`);
+    }
+  }
+
+  private readErrorResponse(data: string | Record<string, unknown> | Buffer) {
+    if (!Buffer.isBuffer(data)) {
+      return data;
+    }
+    const text = data.toString('utf8');
+    try {
+      return JSON.parse(text) as Record<string, unknown>;
+    } catch {
+      return text;
     }
   }
 }

@@ -11,6 +11,7 @@ export const NotificationEvent = {
   UserCreated: 'user.created',
   PostPublished: 'post.published',
   PostRemoved: 'post.removed',
+  PostDeleted: 'post.deleted',
 } as const;
 
 export class InvalidBrokerMessageError extends Error {}
@@ -40,12 +41,14 @@ export function parseBrokerMessage<T extends object>(
   dto: new () => T,
   payload: unknown,
 ): T {
-  if (!payload || typeof payload !== 'object' || Array.isArray(payload))
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
     throw new InvalidBrokerMessageError('Ожидается объект сообщения');
+  }
   const value = plainToInstance(dto, payload);
   if (
     validateSync(value, { whitelist: true, forbidNonWhitelisted: true }).length
-  )
+  ) {
     throw new InvalidBrokerMessageError('Некорректное сообщение');
+  }
   return value;
 }

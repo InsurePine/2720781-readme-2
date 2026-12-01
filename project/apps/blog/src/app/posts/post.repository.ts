@@ -6,6 +6,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { PostEntity } from './post.entity';
 import type { NewPost, PostFilters, PostStatistics } from './post.types';
 
+const DELETED_POSTS_PAGE_SIZE = 100;
+
 type PostWithTags = Prisma.PostGetPayload<{ include: { tags: true } }>;
 
 export interface PostWithStatistics {
@@ -63,7 +65,9 @@ export class PostRepository {
     );
     const items = this.toViews(records, statistics);
 
-    if (comparePosts) items.sort(comparePosts);
+    if (comparePosts) {
+      items.sort(comparePosts);
+    }
 
     return {
       items: comparePosts ? items.slice(offset, offset + filters.limit) : items,
@@ -103,8 +107,9 @@ export class PostRepository {
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2002' &&
         data.originalPostId
-      )
+      ) {
         return null;
+      }
       throw error;
     }
   }
@@ -132,8 +137,9 @@ export class PostRepository {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2025'
-      )
+      ) {
         return null;
+      }
       throw error;
     }
   }
@@ -154,7 +160,7 @@ export class PostRepository {
       },
       select: { id: true },
       orderBy: { id: 'asc' },
-      take: 100,
+      take: DELETED_POSTS_PAGE_SIZE,
     });
     return posts.map((post) => post.id);
   }
@@ -164,9 +170,15 @@ export class PostRepository {
       status: filters.status ?? 'published',
       deletedAt: null,
     };
-    if (filters.authorId) where.authorId = filters.authorId;
-    if (filters.type) where.type = filters.type;
-    if (filters.tag) where.tags = { some: { name: filters.tag } };
+    if (filters.authorId) {
+      where.authorId = filters.authorId;
+    }
+    if (filters.type) {
+      where.type = filters.type;
+    }
+    if (filters.tag) {
+      where.tags = { some: { name: filters.tag } };
+    }
     if (filters.search) {
       where.OR = filters.search.split(/\s+/).map((word) => ({
         title: {

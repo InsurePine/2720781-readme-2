@@ -8,6 +8,8 @@ import type { Channel, ConsumeMessage } from 'amqplib';
 import { InvalidBrokerMessageError } from './notification-messages';
 import { setTimeout as delay } from 'node:timers/promises';
 
+const MESSAGE_RETRY_DELAY_MS = 1000;
+
 export function rabbitQueueOptions(queue: string) {
   return {
     durable: true,
@@ -48,8 +50,15 @@ export class RabbitPublisher implements OnApplicationShutdown {
     this.channel = this.connection.createChannel({
       publishTimeout: this.timeout,
       setup: async (channel: Channel) => {
-        await channel.assertQueue(`${this.queue}.dead`, { durable: true });
-        await channel.assertQueue(this.queue, rabbitQueueOptions(this.queue));
+        const queues = new Set(
+          [this.queue, config.get<string>('RABBITMQ_COMMENT_QUEUE')].filter(
+            (queue): queue is string => Boolean(queue),
+          ),
+        );
+        for (const queue of queues) {
+          await channel.assertQueue(`${queue}.dead`, { durable: true });
+          await channel.assertQueue(queue, rabbitQueueOptions(queue));
+        }
       },
     });
     this.channel.on('error', () =>
@@ -57,7 +66,7 @@ export class RabbitPublisher implements OnApplicationShutdown {
     );
   }
 
-  async ready() {
+  async waitUntilReady() {
     await this.connection.connect({ timeout: this.timeout });
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
@@ -72,13 +81,15 @@ export class RabbitPublisher implements OnApplicationShutdown {
         }),
       ]);
     } finally {
-      if (timer) clearTimeout(timer);
+      if (timer) {
+        clearTimeout(timer);
+      }
     }
   }
 
-  async publish(pattern: string, data: unknown) {
+  async publish(pattern: string, data: unknown, queue = this.queue) {
     await this.channel.sendToQueue(
-      this.queue,
+      queue,
       Buffer.from(JSON.stringify({ pattern, data })),
       {
         persistent: true,
@@ -113,7 +124,9 @@ export async function handleRabbitEvent(
         ? 'Сообщение направлено в dead-letter очередь'
         : 'Сообщение возвращено в RabbitMQ',
     );
-    if (!invalid) await delay(1000);
+    if (!invalid) {
+      await delay(MESSAGE_RETRY_DELAY_MS);
+    }
     channel.nack(message, false, !invalid);
   }
 }

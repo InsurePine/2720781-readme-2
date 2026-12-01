@@ -33,7 +33,9 @@ export class MailingService {
   }
 
   async sendMailing() {
-    if (this.sending) throw new ConflictException('Рассылка уже выполняется');
+    if (this.sending) {
+      throw new ConflictException('Рассылка уже выполняется');
+    }
     this.sending = true;
     try {
       const [subscribers, posts] = await Promise.all([
@@ -44,13 +46,15 @@ export class MailingService {
         recipientCount: subscribers.length,
         publicationCount: posts.length,
       };
-      if (!subscribers.length || !posts.length)
+      if (!subscribers.length || !posts.length) {
         return { ...counts, sentCount: 0, failedCount: 0 };
+      }
       const delivery = await this.deliverToSubscribers(subscribers, posts);
-      if (!delivery.failedCount)
+      if (!delivery.failedCount) {
         await this.mailingRepository.markPostsSent(
           posts.map((post) => post._id),
         );
+      }
       return { ...counts, ...delivery };
     } finally {
       this.sending = false;
@@ -66,7 +70,9 @@ export class MailingService {
     for (const subscriber of subscribers) {
       const delivered = new Set(subscriber.deliveredPostIds);
       const newPosts = posts.filter((post) => !delivered.has(post._id));
-      if (!newPosts.length) continue;
+      if (!newPosts.length) {
+        continue;
+      }
       try {
         const content = formatMailing(
           newPosts,

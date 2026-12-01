@@ -5,6 +5,8 @@ import { RelatedServiceUnavailableError } from '@project/shared-core';
 import axios from 'axios';
 import { CommentPostNotFoundError } from '../reactions/comment.errors';
 
+const SERVICE_REQUEST_TIMEOUT_MS = 5000;
+
 @Injectable()
 export class BlogClient {
   private readonly url: string;
@@ -22,7 +24,7 @@ export class BlogClient {
       const { data } = await axios.get<string[]>(`${this.url}/posts/deleted`, {
         params: { afterId },
         headers: { Authorization: `Bearer ${token}` },
-        timeout: 5000,
+        timeout: SERVICE_REQUEST_TIMEOUT_MS,
       });
       return data;
     } catch {
@@ -33,11 +35,12 @@ export class BlogClient {
   async requirePublished(postId: string) {
     try {
       await axios.head(`${this.url}/posts/${postId}`, {
-        timeout: 5000,
+        timeout: SERVICE_REQUEST_TIMEOUT_MS,
       });
     } catch (error) {
-      if (axios.isAxiosError(error) && error.response?.status === 404)
+      if (axios.isAxiosError(error) && error.response?.status === 404) {
         throw new CommentPostNotFoundError();
+      }
       throw new RelatedServiceUnavailableError('Blog');
     }
   }

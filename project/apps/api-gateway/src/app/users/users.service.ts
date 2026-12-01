@@ -18,7 +18,7 @@ export class UsersService {
       ServiceName.Blog,
       '/posts',
       {
-        params: { authorId: identifier, limit: 1 },
+        params: { authorId: user.id, limit: 1 },
       },
     );
     return {

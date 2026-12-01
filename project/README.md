@@ -31,7 +31,6 @@ Swagger: http://localhost:3003/api/docs
 Отправить письма (токен из `apps/notify/.env`):
 curl -X POST http://localhost:3003/api/notifications/send -H "Authorization: Bearer <NOTIFY_HTTP_TOKEN>"
 
-
 # Project
 
 <a alt="Nx logo" href="https://nx.dev" target="_blank" rel="noreferrer"><img src="https://raw.githubusercontent.com/nrwl/nx/master/images/nx-logo.png" width="45"></a>

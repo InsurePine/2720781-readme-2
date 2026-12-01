@@ -10,8 +10,9 @@ import {
   Patch,
   Post,
   Query,
-  UseFilters,
   UseGuards,
+  HttpStatus,
+  UseFilters,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
@@ -33,6 +34,7 @@ import {
   JwtAuthGuard,
   ServiceAuthGuard,
 } from '@project/shared-core';
+import { PostExceptionFilter } from './post-exception.filter';
 import {
   CreatePostDto,
   PostDetailsDto,
@@ -40,7 +42,6 @@ import {
   PostResponseDto,
   UpdatePostDto,
 } from './post.dto';
-import { PostExceptionFilter } from './post-exception.filter';
 import { PostQueryDto, SearchPostQueryDto } from './post-query.dto';
 import type { PostWithStatistics } from './post.repository';
 import { PostsService } from './posts.service';
@@ -173,7 +174,7 @@ export class PostsController {
   }
 
   @Delete(':id')
-  @HttpCode(204)
+  @HttpCode(HttpStatus.NO_CONTENT)
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({

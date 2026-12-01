@@ -45,6 +45,13 @@
     },
     "typecheck": {
       "dependsOn": ["db-generate", "^typecheck"]
+    },
+    "db-deploy": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node ../../node_modules/prisma/build/index.js migrate deploy --schema src/app/prisma/schema.prisma",
+        "cwd": "apps/blog"
+      }
     }
   }
 }

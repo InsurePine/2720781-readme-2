@@ -15,18 +15,24 @@ import {
   Matches,
   MaxLength,
   ValidateIf,
+  Validate,
 } from 'class-validator';
 import type {
   PostStatus,
   PostType,
 } from '@project/shared-types' with { 'resolution-mode': 'import' };
 
-const types: PostType[] = ['video', 'text', 'quote', 'photo', 'link'];
-const statuses: PostStatus[] = ['published', 'draft'];
+import {
+  YoutubeVideoValidator,
+  JavascriptDateValidator,
+} from './post-validation';
+
+const POST_TYPES: PostType[] = ['video', 'text', 'quote', 'photo', 'link'];
+const POST_STATUSES: PostStatus[] = ['published', 'draft'];
 
 export class CreatePostDto {
-  @ApiProperty({ enum: types })
-  @IsIn(types)
+  @ApiProperty({ enum: POST_TYPES })
+  @IsIn(POST_TYPES)
   type!: PostType;
 
   @ApiPropertyOptional({
@@ -51,10 +57,7 @@ export class CreatePostDto {
       value !== undefined || post.type === 'video',
   )
   @IsUrl({ require_protocol: true, protocols: ['http', 'https'] })
-  @Matches(
-    /^https?:\/\/(?:www\.)?(?:youtube\.com\/(?:watch\?.*v=|shorts\/|embed\/)|youtu\.be\/)[\w-]+/i,
-    { message: 'videoUrl должен указывать на видео' },
-  )
+  @Validate(YoutubeVideoValidator)
   videoUrl?: string;
 
   @ApiPropertyOptional({
@@ -141,7 +144,9 @@ export class CreatePostDto {
   })
   @ValidateIf((_post, value) => value !== undefined)
   @Transform(({ value }) => {
-    if (!Array.isArray(value)) return value;
+    if (!Array.isArray(value)) {
+      return value;
+    }
     return value.map((tag: unknown) =>
       typeof tag === 'string' ? tag.trim() : tag,
     );
@@ -157,9 +162,9 @@ export class UpdatePostDto extends PartialType(
   OmitType(CreatePostDto, ['type'] as const),
   { skipNullProperties: false },
 ) {
-  @ApiPropertyOptional({ enum: statuses })
+  @ApiPropertyOptional({ enum: POST_STATUSES })
   @ValidateIf((_post, value) => value !== undefined)
-  @IsIn(statuses)
+  @IsIn(POST_STATUSES)
   status?: PostStatus;
 
   @ApiPropertyOptional({
@@ -168,6 +173,7 @@ export class UpdatePostDto extends PartialType(
   })
   @ValidateIf((_post, value) => value !== undefined)
   @IsDateString({ strict: true })
+  @Validate(JavascriptDateValidator)
   publishedAt?: string;
 }
 
@@ -178,7 +184,7 @@ export class PostResponseDto extends CreatePostDto {
   @ApiProperty({ example: '507f1f77bcf86cd799439011' })
   authorId!: string;
 
-  @ApiProperty({ enum: statuses })
+  @ApiProperty({ enum: POST_STATUSES })
   status!: PostStatus;
 
   @ApiProperty({ format: 'date-time' })

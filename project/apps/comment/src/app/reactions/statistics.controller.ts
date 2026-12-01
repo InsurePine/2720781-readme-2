@@ -24,6 +24,6 @@ export class StatisticsController {
     description: 'Передайте от 1 до 100 UUID в postIds.',
   })
   async statistics(@Query() query: StatisticsQueryDto) {
-    return this.reactions.statistics(query.postIds);
+    return this.reactions.getStatistics(query.postIds);
   }
 }

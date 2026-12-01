@@ -1,8 +1,6 @@
-import { User } from "./user.interface.js";
-
+import { User } from './user.interface.js';
 
 export type PostStatus = 'published' | 'draft';
-
 
 export type Tag = string;
 
@@ -73,7 +71,7 @@ export interface PostStats {
   commentsCount: number;
 }
 
-
-export type PostDetails = Post & PostStats & {
-  author: Pick<User, 'id' | 'firstName' | 'lastName' | 'email'>;
-};
+export type PostDetails = Post &
+  PostStats & {
+    author: Pick<User, 'id' | 'firstName' | 'lastName' | 'email'>;
+  };
